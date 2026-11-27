@@ -1,0 +1,53 @@
+repositories:
+  nav2_doctor:
+    type: git
+    url: https://github.com/darshmenon/nav2_doctor.git
+    version: main
+  slam_doctor:
+    type: git
+    url: https://github.com/darshmenon/slam_doctor.git
+    version: main
+  percept_doctor:
+    type: git
+    url: https://github.com/darshmenon/percept_doctor.git
+    version: main
+  armdoc:
+    type: git
+    url: https://github.com/darshmenon/armdoc.git
+    version: main
+  ros2_doctor_mcp:
+    type: git
+    url: https://github.com/darshmenon/ros2_doctor_mcp.git
+    version: main
+  armchaos:
+    type: git
+    url: https://github.com/darshmenon/armchaos.git
+    version: main
+  nav2_fault_inject:
+    type: git
+    url: https://github.com/darshmenon/nav2_fault_inject.git
+    version: main
+  nav_explore_eval:
+    type: git
+    url: https://github.com/darshmenon/nav_explore_eval.git
+    version: main
+  trajlens:
+    type: git
+    url: https://github.com/darshmenon/trajlens.git
+    version: main
+  reachlens:
+    type: git
+    url: https://github.com/darshmenon/reachlens.git
+    version: main
+  forcetrace:
+    type: git
+    url: https://github.com/darshmenon/forcetrace.git
+    version: main
+  ctrlbench:
+    type: git
+    url: https://github.com/darshmenon/ctrlbench.git
+    version: main
+  lio-vio-fusion-tools:
+    type: git
+    url: https://github.com/darshmenon/lio-vio-fusion-tools.git
+    version: main
