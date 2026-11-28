@@ -35,6 +35,39 @@ One index for my ROS 2 tools: find out why a robot is not working, inject faults
 |---|---|
 | [lio-vio-fusion-tools](https://github.com/darshmenon/lio-vio-fusion-tools) | LIO/VIO helpers: bag to TUM, evo scoring, IMU time offset, robot_localization EKF |
 
+## One-screen overview
+
+`doctor_overview.py` shows your ROS distro, middleware and domain ID, counts live nodes, topics and services, and runs whichever doctors apply to what is running. It is read-only and needs only a sourced ROS 2 and the doctors you want checked on your `PATH`.
+
+```bash
+source /opt/ros/<distro>/setup.bash
+python3 doctor_overview.py              # add --ns robot1, --seconds 20, --json or --no-health
+```
+
+Output against armdoc's fake arm (nav2_doctor installed, nothing for it to check):
+
+```
+ROS 2 humble | rmw default | domain 97
+nodes 1 | topics 4 | services 7
+
+nav2_doctor      SKIPPED        not running: needs a Nav2 controller_server
+armdoc           OK             no errors or warnings
+slam_doctor      NOT_INSTALLED  pip install or build slam_doctor
+percept_doctor   NOT_INSTALLED  pip install or build percept_doctor
+```
+
+Exit code: 0 no errors, 1 a doctor reported an error, 2 ROS not sourced, 3 a check could not be done. It covers nav2_doctor, armdoc, slam_doctor and percept_doctor, and has been tested on Humble with fake data only. It is not related to `ros2 doctor`, which checks the ROS installation.
+
+## ROS 2 versions in CI
+
+| Tool | CI builds and tests on |
+|---|---|
+| nav2_doctor, slam_doctor, percept_doctor, nav2_fault_inject | Humble, Jazzy, Lyrical |
+| nav_explore_eval | Humble, Jazzy, Kilted, Lyrical |
+| armdoc, armchaos | Python: Humble. C++: Humble, Jazzy, Lyrical |
+
+CI runs on fake data, not a robot. nav2_doctor is also on PyPI: `pip install nav2_doctor` with ROS 2 sourced.
+
 ## Get all of them
 
 Needs [vcstool](https://github.com/dirk-thomas/vcstool).
