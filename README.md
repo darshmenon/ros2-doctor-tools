@@ -64,9 +64,9 @@ Exit code: 0 no errors, 1 a doctor reported an error, 2 ROS not sourced, 3 a che
 |---|---|
 | nav2_doctor, slam_doctor, percept_doctor, nav2_fault_inject | Humble, Jazzy, Lyrical |
 | nav_explore_eval | Humble, Jazzy, Kilted, Lyrical |
-| armdoc, armchaos | Python: Humble. C++: Humble, Jazzy, Lyrical |
+| armdoc, armchaos | Python: Humble, Lyrical. C++: Humble, Jazzy, Lyrical |
 
-CI runs on fake data, not a robot. nav2_doctor is also on PyPI: `pip install nav2_doctor` with ROS 2 sourced.
+CI runs on fake data, not a robot. These are also on PyPI; source ROS 2 first, then `pip install nav2_doctor armdoc armchaos slam-doctor nav2_fault_inject nav_explore_eval ros2-doctor-mcp`.
 
 ## Get all of them
 
