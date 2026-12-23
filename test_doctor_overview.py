@@ -58,3 +58,17 @@ def test_render_and_unsourced_exit(monkeypatch, capsys):
     text = o.render({'environment': o.environment({}), 'doctors': [],
                      'graph': {'nodes': None, 'topics': [], 'services': []}})
     assert 'nodes ?' in text and 'topics 0' in text
+
+
+def test_tools_repos_are_well_formed_and_in_the_readme():
+    import pathlib
+    import re
+    here = pathlib.Path(__file__).parent
+    text = (here / 'tools.repos').read_text()
+    names = re.findall(r'^  (\S+):$', text, re.M)
+    urls = re.findall(r'^    url: (\S+)$', text, re.M)
+    assert names and len(names) == len(urls)
+    readme = (here / 'README.md').read_text()
+    for n, u in zip(names, urls):
+        assert u.endswith(f'/{n}.git'), (n, u)
+        assert f'github.com/darshmenon/{n}' in readme, f'{n} is in tools.repos but not linked in the README'

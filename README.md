@@ -79,3 +79,20 @@ vcs import ros2_tools_ws/src < ros2-doctor-tools/tools.repos
 ```
 
 Requirements differ between tools, so follow each repository's README to install and run it.
+
+## Related tools by others
+
+These cover neighbouring ground and are not part of this set: `nav2_ready`-style readiness CLIs that check TF, odometry, sensors and lifecycle before starting Nav2; the ROS `diagnostics` stack (REP 107) with `diagnostic_updater` for publishing node health; and health-monitoring components that split checks into graph, hardware, resources and autonomy logic. The tools here are read-only checkers that explain a specific stuck robot, and are meant to be used next to those.
+
+## Tested on
+
+- 2026-12-18: `python3 -m pytest test_doctor_overview.py` on Python 3.10.12 with ROS 2 Humble sourced: 8 passed. Unit tests only, no robot or simulator.
+
+## Works well with
+
+| Repo | How |
+|---|---|
+| [ros2_doctor_mcp](https://github.com/darshmenon/ros2_doctor_mcp) | use them through an AI assistant |
+| [ros2-doctor-bench](https://github.com/darshmenon/ros2-doctor-bench) | benchmarks them |
+
+More robotics tools and stacks: [github.com/darshmenon](https://github.com/darshmenon?tab=repositories). If this helps you, a star on the repos you use is appreciated.

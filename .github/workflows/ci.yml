@@ -1,0 +1,28 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: install
+        run: pip install pytest
+      - name: test
+        run: python -m pytest -q test_doctor_overview.py
+  urls:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: every repo in tools.repos resolves
+        run: |
+          grep -oP '^    url: \K\S+' tools.repos | sed 's/\.git$//' | while read u; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$u"); echo "$code $u"
+            [ "$code" = 200 ] || exit 1
+          done
