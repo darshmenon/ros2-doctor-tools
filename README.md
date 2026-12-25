@@ -56,6 +56,8 @@ slam_doctor      NOT_INSTALLED  pip install or build slam_doctor
 percept_doctor   NOT_INSTALLED  pip install or build percept_doctor
 ```
 
+`--diagnostics` also publishes each doctor's result once on `/diagnostics` (one status per doctor that ran: OK, WARN, ERROR, or STALE when it gave no report), so standard diagnostics viewers can show it. The level mapping is unit-tested; the publishing itself has not been run on a live ROS graph.
+
 Exit code: 0 no errors, 1 a doctor reported an error, 2 ROS not sourced, 3 a check could not be done. It covers nav2_doctor, armdoc, slam_doctor and percept_doctor, and has been tested on Humble with fake data only. It is not related to `ros2 doctor`, which checks the ROS installation.
 
 ## ROS 2 versions in CI

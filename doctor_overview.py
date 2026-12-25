@@ -99,12 +99,55 @@ def render(report):
     return '\n'.join(lines)
 
 
+# diagnostic_msgs/DiagnosticStatus levels (REP 107)
+DIAG_LEVEL = {'OK': 0, 'WARN': 1, 'ERROR': 2, 'FAILED': 3, 'UNKNOWN': 3}
+
+
+def diagnostic_statuses(results, hardware_id=''):
+    """One diagnostic status per doctor that actually ran, as plain dicts (level, name, message, hardware_id, values),
+    ready to become diagnostic_msgs/DiagnosticStatus. NOT_INSTALLED and SKIPPED are left out: a doctor that has
+    nothing to check is not a fault. A doctor that failed to report maps to STALE (3), never OK."""
+    out = []
+    for r in results:
+        if r['status'] not in DIAG_LEVEL:
+            continue
+        out.append({'level': DIAG_LEVEL[r['status']], 'name': f"doctor_overview/{r['doctor']}", 'message': r['detail'],
+                    'hardware_id': hardware_id, 'values': [{'key': 'status', 'value': r['status']}]})
+    return out
+
+
+def publish_diagnostics(statuses, topic='/diagnostics', wait=1.0):
+    """Publish the statuses once as a DiagnosticArray so rqt_robot_monitor and other viewers show them. Needs rclpy."""
+    import time
+    import rclpy
+    from diagnostic_msgs.msg import DiagnosticArray, DiagnosticStatus, KeyValue
+    rclpy.init()
+    node = rclpy.create_node('doctor_overview')
+    try:
+        pub = node.create_publisher(DiagnosticArray, topic, 10)
+        msg = DiagnosticArray()
+        msg.header.stamp = node.get_clock().now().to_msg()
+        for st in statuses:
+            msg.status.append(DiagnosticStatus(level=bytes([st['level']]), name=st['name'], message=st['message'],
+                                               hardware_id=st['hardware_id'],
+                                               values=[KeyValue(key=v['key'], value=v['value']) for v in st['values']]))
+        end = time.monotonic() + wait
+        while time.monotonic() < end:           # give subscribers a moment to match before and after publishing
+            rclpy.spin_once(node, timeout_sec=0.1)
+        pub.publish(msg)
+        rclpy.spin_once(node, timeout_sec=0.2)
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='doctor_overview', description=__doc__.splitlines()[0])
     ap.add_argument('--seconds', type=float, default=10.0, help='how long each doctor watches (default 10)')
     ap.add_argument('--ns', default='', help='robot namespace, passed to each doctor')
     ap.add_argument('--no-health', action='store_true', help='environment and graph only')
     ap.add_argument('--json', action='store_true')
+    ap.add_argument('--diagnostics', action='store_true', help='also publish each doctor result once on /diagnostics (REP 107; needs rclpy)')
     a = ap.parse_args(argv)
     env = environment()
     if not env['distro'] or not shutil.which('ros2'):
@@ -117,6 +160,8 @@ def main(argv=None):
             results = list(pool.map(lambda n: check(n, live, a.seconds, a.ns), DOCTORS))
     report = {'environment': env, 'graph': live, 'doctors': results}
     print(json.dumps(report) if a.json else render(report))
+    if a.diagnostics:
+        publish_diagnostics(diagnostic_statuses(results, a.ns.strip('/')))
     if any(r['status'] == 'ERROR' for r in results):
         return 1
     # a check that could not be done must not pass as healthy

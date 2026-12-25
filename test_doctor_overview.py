@@ -72,3 +72,67 @@ def test_tools_repos_are_well_formed_and_in_the_readme():
     for n, u in zip(names, urls):
         assert u.endswith(f'/{n}.git'), (n, u)
         assert f'github.com/darshmenon/{n}' in readme, f'{n} is in tools.repos but not linked in the README'
+
+
+def _readme_ci_table():
+    import re
+    import pathlib
+    text = (pathlib.Path(__file__).parent / 'README.md').read_text()
+    section = text.split('## ROS 2 versions in CI', 1)[1].split('\n## ', 1)[0]
+    rows = {}
+    for line in section.splitlines():
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        if line.startswith('|') and len(cells) == 2 and not set(cells[0]) <= set('-') and cells[0] != 'Tool':
+            distros = {d.lower() for d in re.findall(r'Humble|Jazzy|Kilted|Lyrical|Rolling', cells[1])}
+            for tool in cells[0].split(','):
+                rows[tool.strip()] = distros
+    return rows
+
+
+def _workflow_distros(repo):
+    import re
+    found = set()
+    for wf in sorted(repo.glob('.github/workflows/*.y*ml')):
+        for m in re.finditer(r'distro:\s*\[([^\]]*)\]', wf.read_text()):
+            found |= {d.strip().strip('\'"') for d in m.group(1).split(',') if d.strip()}
+    return found
+
+
+def test_ci_table_matches_sibling_workflows_when_checked_out():
+    """Keeps the README table in step with each tool's own workflow. Siblings that are not checked out next to
+    this repo are skipped, so this only has teeth on a machine that has them."""
+    import pathlib
+    rows = _readme_ci_table()
+    assert rows, 'no rows parsed from the CI table'
+    root = pathlib.Path(__file__).resolve().parent.parent
+    compared = 0
+    for tool, listed in rows.items():
+        repo = root / tool
+        if not (repo / '.github' / 'workflows').is_dir():
+            continue
+        actual = _workflow_distros(repo)
+        assert actual == listed, f'{tool}: README says {sorted(listed)}, workflows build {sorted(actual)}'
+        compared += 1
+    print(f'compared {compared} of {len(rows)} tools')
+
+
+def test_diagnostic_statuses_follow_rep_107_levels():
+    results = [{'doctor': 'nav2_doctor', 'status': 'ERROR', 'detail': 'TF_FREEZE'},
+               {'doctor': 'armdoc', 'status': 'WARN', 'detail': 'NOISY_JOINTS'},
+               {'doctor': 'slam_doctor', 'status': 'OK', 'detail': 'no errors or warnings'},
+               {'doctor': 'percept_doctor', 'status': 'FAILED', 'detail': 'no report: boom'},
+               {'doctor': 'x', 'status': 'SKIPPED', 'detail': 'not running'},
+               {'doctor': 'y', 'status': 'NOT_INSTALLED', 'detail': 'pip install y'}]
+    out = o.diagnostic_statuses(results, 'robot1')
+    assert [(s['name'], s['level']) for s in out] == [
+        ('doctor_overview/nav2_doctor', 2), ('doctor_overview/armdoc', 1),
+        ('doctor_overview/slam_doctor', 0), ('doctor_overview/percept_doctor', 3)]
+    assert all(s['hardware_id'] == 'robot1' for s in out)
+    assert out[0]['message'] == 'TF_FREEZE' and out[0]['values'] == [{'key': 'status', 'value': 'ERROR'}]
+
+
+def test_every_status_a_check_can_return_is_mapped_or_deliberately_skipped():
+    for status in ('OK', 'WARN', 'ERROR', 'FAILED', 'UNKNOWN'):
+        assert o.diagnostic_statuses([{'doctor': 'd', 'status': status, 'detail': ''}])
+    for status in ('SKIPPED', 'NOT_INSTALLED'):
+        assert o.diagnostic_statuses([{'doctor': 'd', 'status': status, 'detail': ''}]) == []
