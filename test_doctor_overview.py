@@ -136,3 +136,74 @@ def test_every_status_a_check_can_return_is_mapped_or_deliberately_skipped():
         assert o.diagnostic_statuses([{'doctor': 'd', 'status': status, 'detail': ''}])
     for status in ('SKIPPED', 'NOT_INSTALLED'):
         assert o.diagnostic_statuses([{'doctor': 'd', 'status': status, 'detail': ''}]) == []
+
+
+# --- ranked causes. Everything below is synthetic: made-up graph and findings, shaped like the doctors' --json ---
+SYNTHETIC = {
+    'nav2_doctor': {'findings': [
+        {'level': 'ERROR', 'code': 'NO_CMD_VEL', 'msg': 'goal active but nothing publishes cmd_vel - controller not producing output'},
+        {'level': 'ERROR', 'code': 'SCAN_STALE', 'msg': 'laser scan silent for 6.2s'}]},
+    'armdoc': [{'level': 'ERROR', 'code': 'CTRL_INACTIVE', 'msg': 'arm_controller is inactive'}],
+    'slam_doctor': {'findings': [
+        {'level': 'ERROR', 'code': 'MAP_STALL', 'msg': 'no new free cells for 30s while the robot moves'},
+        {'level': 'ERROR', 'code': 'SCAN_STALE', 'msg': 'laser scan silent for 6.1s'}]},
+}
+SYNTHETIC_GRAPH = {'node': '/controller_server\n', 'topic': '/map\n/scan\n/joint_states\n/cam/image_raw\n', 'service': ''}
+
+
+def synthetic_runner(cmd, timeout):
+    if cmd[0] == 'ros2':
+        return 0, SYNTHETIC_GRAPH[cmd[1]], ''
+    name = cmd[0].rsplit('/', 1)[-1]
+    if name not in SYNTHETIC:
+        return 2, '', 'synthetic failure'
+    return 1, json.dumps(SYNTHETIC[name]), ''
+
+
+def synthetic_main(monkeypatch, capsys, *args):
+    for key, value in (('ROS_DISTRO', 'humble'), ('ROS_DOMAIN_ID', '0')):
+        monkeypatch.setenv(key, value)
+    monkeypatch.delenv('RMW_IMPLEMENTATION', raising=False)
+    code = o.main(list(args), runner=synthetic_runner, which=lambda n: '/bin/' + n)
+    return code, capsys.readouterr().out
+
+
+def test_causes_are_merged_and_ranked_upstream_first(monkeypatch, capsys):
+    code, out = synthetic_main(monkeypatch, capsys, '--json')
+    report = json.loads(out)
+    assert code == 1
+    assert [c['code'] for c in report['causes']] == ['SCAN_STALE', 'CTRL_INACTIVE', 'MAP_STALL', 'NO_CMD_VEL']
+    assert report['causes'][0]['doctors'] == ['nav2_doctor', 'slam_doctor']
+    assert len(report['causes'][0]['messages']) == 2 and [c['rank'] for c in report['causes']] == [1, 2, 3, 4]
+
+
+def test_errors_rank_above_warnings_and_an_error_message_leads():
+    results = [{'doctor': 'a', 'findings': [{'level': 'WARN', 'code': 'SCAN_NONE', 'msg': 'w'},
+                                            {'level': 'WARN', 'code': 'LOG_X', 'msg': 'early'}]},
+               {'doctor': 'b', 'findings': [{'level': 'ERROR', 'code': 'LOG_X', 'msg': 'late'}]}]
+    out = o.rank_causes(results)
+    assert [(c['code'], c['level'], c['layer']) for c in out] == [('LOG_X', 'ERROR', 'symptom'), ('SCAN_NONE', 'WARN', 'input')]
+    assert out[0]['messages'] == ['late', 'early']
+
+
+def test_no_report_is_never_presented_as_healthy():
+    failed = [{'doctor': 'armdoc', 'status': 'FAILED', 'detail': ''}]
+    assert o.render_causes(failed, []) == ['Probable causes: unknown, no doctor produced a report', 'Not checked: armdoc']
+
+
+def test_sibling_checkout_is_used_only_when_not_on_path(tmp_path):
+    (tmp_path / 'armdoc' / 'armdoc').mkdir(parents=True)
+    (tmp_path / 'armdoc' / 'armdoc' / 'cli.py').write_text('')
+    assert o.find_doctor('armdoc', str(tmp_path), lambda n: '/bin/armdoc') == ['/bin/armdoc']
+    cmd = o.find_doctor('armdoc', str(tmp_path), lambda n: None)
+    assert cmd[-2:] == ['-m', 'armdoc.cli'] and cmd[1].startswith(f'PYTHONPATH={tmp_path / "armdoc"}')
+    assert 'PYTHONDONTWRITEBYTECODE=1' in cmd
+    assert o.find_doctor('slam_doctor', str(tmp_path), lambda n: None) is None
+    assert o.find_doctor('armdoc', '', lambda n: None) is None
+
+
+def test_readme_synthetic_example_is_what_the_code_prints(monkeypatch, capsys):
+    import pathlib
+    text = (pathlib.Path(__file__).parent / 'README.md').read_text()
+    block = text.split('### Ranked causes', 1)[1].split('```\n', 2)[1]
+    assert synthetic_main(monkeypatch, capsys)[1] == block

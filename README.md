@@ -37,14 +37,14 @@ One index for my ROS 2 tools: find out why a robot is not working, inject faults
 
 ## One-screen overview
 
-`doctor_overview.py` shows your ROS distro, middleware and domain ID, counts live nodes, topics and services, and runs whichever doctors apply to what is running. It is read-only and needs only a sourced ROS 2 and the doctors you want checked on your `PATH`.
+`doctor_overview.py` shows your ROS distro, middleware and domain ID, counts live nodes, topics and services, runs whichever doctors apply to what is running, and merges their findings into one ranked list of probable causes. It is read-only and needs a sourced ROS 2 and the doctors you want checked, either on your `PATH` or checked out next to this repo (`--siblings DIR` to look elsewhere, `--siblings ''` to use `PATH` only).
 
 ```bash
 source /opt/ros/<distro>/setup.bash
 python3 doctor_overview.py              # add --ns robot1, --seconds 20, --json or --no-health
 ```
 
-Output against armdoc's fake arm (nav2_doctor installed, nothing for it to check):
+Output against armdoc's fake arm (nav2_doctor installed, nothing for it to check), recorded before the ranked list was added:
 
 ```
 ROS 2 humble | rmw default | domain 97
@@ -54,6 +54,29 @@ nav2_doctor      SKIPPED        not running: needs a Nav2 controller_server
 armdoc           OK             no errors or warnings
 slam_doctor      NOT_INSTALLED  pip install or build slam_doctor
 percept_doctor   NOT_INSTALLED  pip install or build percept_doctor
+```
+
+### Ranked causes
+
+Errors come before warnings, then upstream findings (a dead scan, TF or joint_states) before component state (an inactive controller) before symptoms (zero `cmd_vel`, a stalled map, log lines), then codes that more than one doctor reports. The order is a rule of thumb over finding codes, not a proof. `--json` carries the same list under `causes`, with every merged message.
+
+The example below is **synthetic**: the graph and every finding are made up in `test_doctor_overview.py` to show the format. It is not output from a robot or a simulator.
+
+```
+ROS 2 humble | rmw default | domain 0
+nodes 1 | topics 4 | services 0
+
+nav2_doctor      ERROR          NO_CMD_VEL, SCAN_STALE
+armdoc           ERROR          CTRL_INACTIVE
+slam_doctor      ERROR          MAP_STALL, SCAN_STALE
+percept_doctor   FAILED         no report: synthetic failure
+
+Probable causes, most likely first:
+ 1. ERROR SCAN_STALE [nav2_doctor, slam_doctor] laser scan silent for 6.2s (+1 more)
+ 2. ERROR CTRL_INACTIVE [armdoc] arm_controller is inactive
+ 3. ERROR MAP_STALL [slam_doctor] no new free cells for 30s while the robot moves
+ 4. ERROR NO_CMD_VEL [nav2_doctor] goal active but nothing publishes cmd_vel - controller not producing output
+Not checked: percept_doctor
 ```
 
 `--diagnostics` also publishes each doctor's result once on `/diagnostics` (one status per doctor that ran: OK, WARN, ERROR, or STALE when it gave no report), so standard diagnostics viewers can show it. The level mapping is unit-tested; the publishing itself has not been run on a live ROS graph.
